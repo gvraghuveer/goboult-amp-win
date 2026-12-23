@@ -89,18 +89,29 @@ def build_rcsp(opcode: int, payload: bytes, flag: int = 0xC0) -> bytes:
     )
 
 
+NOISE_TRANSPARENCY = 0
+NOISE_NORMAL = 1
+NOISE_ANC = 2
+
+NOISE_MODES = {
+    NOISE_TRANSPARENCY: "Transparency",
+    NOISE_NORMAL: "Normal",
+    NOISE_ANC: "ANC",
+}
+
+
 def set_noise_mode(sock: socket.socket, mode: int) -> None:
-    """mode: 0 = Off/Normal, 1 = Mode 1 (ANC or Transparency), 2 = Mode 2."""
+    """mode: 0 = Transparency, 1 = Normal, 2 = ANC."""
     global _seq
     params = (
         bytes.fromhex("0000000000000000")
-        if mode == 0
+        if mode == NOISE_TRANSPARENCY
         else bytes.fromhex("4000400040004000")
     )
     payload = bytes([_seq & 0xFF, 0xFF, 0x0A, 0x0D, mode]) + params
     _seq += 1
     frame = build_rcsp(0x08, payload)
-    print(f"[TX] Noise Mode {mode}: {frame.hex()}")
+    print(f"[TX] {NOISE_MODES.get(mode, mode)}: {frame.hex()}")
     sock.sendall(frame)
     
     
