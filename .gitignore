@@ -1,0 +1,22 @@
+# Raw captures & APKs (keep local only)
+*.cfa
+*.log
+*.zip
+*.apk
+*.so
+lib/
+
+# Ghidra / RE artifacts
+*.rep/
+*.gpr
+*_disasm.txt
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local config (so you don't commit your earbuds' MAC)
+config.json
+.env
