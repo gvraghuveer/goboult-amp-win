@@ -1,6 +1,7 @@
 import os
 import socket
 import sys
+import time
 from jl_auth import function_e1test
 
 # --- Configuration ---
@@ -11,6 +12,8 @@ RFCOMM_CHANNEL = 1                 # Typical SPP channel; adjust if needed
 JL_AUTH_PREFIX = bytes.fromhex("112233332211")
 JL_AUTH_KEY = bytes.fromhex("06775f87918dd423005df1d8cf0c142b")
 JL_AUTH_PASS = b"\x02pass"
+
+_seq = 1
 
 
 def make_auth_response(challenge_17b: bytes) -> bytes:
@@ -76,6 +79,31 @@ def run_auth_handshake(sock: socket.socket) -> bool:
     return True
 
 
+def build_rcsp(opcode: int, payload: bytes, flag: int = 0xC0) -> bytes:
+    """Wraps an opcode and payload in a Jieli RCSP frame."""
+    return (
+        bytes([0xFE, 0xDC, 0xBA, flag, opcode])
+        + len(payload).to_bytes(2, "big")
+        + payload
+        + b"\xEF"
+    )
+
+
+def set_noise_mode(sock: socket.socket, mode: int) -> None:
+    """mode: 0 = Off/Normal, 1 = Mode 1 (ANC or Transparency), 2 = Mode 2."""
+    global _seq
+    params = (
+        bytes.fromhex("0000000000000000")
+        if mode == 0
+        else bytes.fromhex("4000400040004000")
+    )
+    payload = bytes([_seq & 0xFF, 0xFF, 0x0A, 0x0D, mode]) + params
+    _seq += 1
+    frame = build_rcsp(0x08, payload)
+    print(f"[TX] Noise Mode {mode}: {frame.hex()}")
+    sock.sendall(frame)
+    
+    
 def main() -> None:
     print(f"Connecting to {EARBUDS_MAC} on RFCOMM channel {RFCOMM_CHANNEL}...")
     sock = socket.socket(
@@ -91,8 +119,19 @@ def main() -> None:
             print("[FAIL] Authentication failed.")
             sys.exit(1)
 
-        print("\n[SUCCESS] Authenticated with Goboult Amp! Listening for packets...")
-        print("Press Ctrl+C to disconnect.\n")
+        print("\n[SUCCESS] Authenticated with Goboult Amp!")
+
+        # Test cycling through all 3 noise modes
+        for mode in (1, 2, 0):
+            set_noise_mode(sock, mode)
+            time.sleep(2.5)
+            try:
+                sock.settimeout(1.0)
+                print(f"[RX] {sock.recv(1024).hex()}")
+            except socket.timeout:
+                pass
+
+        print("\nListening for packets... Press Ctrl+C to disconnect.\n")
 
         sock.settimeout(None)
         while True:
@@ -109,7 +148,6 @@ def main() -> None:
         sys.exit(1)
     finally:
         sock.close()
-
 
 if __name__ == "__main__":
     main()
