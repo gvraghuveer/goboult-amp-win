@@ -25,13 +25,12 @@ NOISE_MODES = {
 }
 
 EQ_PRESETS = {
-    0: bytes.fromhex("00000000000000000000"),  # Flat / Normal
-    1: bytes.fromhex("fe000204fefe00000404"),  # Preset 1
-    2: bytes.fromhex("030100fefcfcfe000102"),  # Preset 2
-    3: bytes.fromhex("00080804000000000202"),  # Preset 3
-    4: bytes.fromhex("00000004040400020304"),  # Preset 4
-    5: bytes.fromhex("fe000002020000000404"),  # Preset 5
-    6: bytes.fromhex("04080202000000000804"),  # Custom (Preset 6)
+    0: bytes.fromhex("00000000000000000000"),  # Default
+    1: bytes.fromhex("fe000204fefe00000404"),  # Rock
+    2: bytes.fromhex("030100fefcfcfe000102"),  # Pop
+    3: bytes.fromhex("00080804000000000202"),  # Classical
+    4: bytes.fromhex("00000004040400020304"),  # Jazz
+    6: bytes.fromhex("04080202000000000804"),  # Custom
 }
 
 _seq = 1
@@ -185,9 +184,8 @@ def handle_packet(sock: socket.socket, flag: int, opcode: int, payload: bytes) -
         ack = build_rcsp(0xC4, bytes([0x00, seq]), flag=0x00)
         sock.sendall(ack)
         print(f"[HEARTBEAT] Replied ACK seq=0x{seq:02x}")
-    elif opcode == 0xC2 and len(payload) >= 4:
-        left, right, _, case = payload[-4:]
-        print(f"[BATTERY] L: {fmt_batt(left)} | R: {fmt_batt(right)} | Case: {fmt_batt(case)}")
+    elif opcode in (0x08, 0x09):
+        print(f"[STATE op=0x{opcode:02x} flag=0x{flag:02x}] raw={payload.hex()}")
     else:
         print(f"[RX] op=0x{opcode:02x} flag=0x{flag:02x} payload={payload.hex()}")
 

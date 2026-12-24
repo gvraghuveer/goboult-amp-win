@@ -16,7 +16,18 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+*.pyc
+
+# Build
+build/
+dist/
+*.spec
 
 # Local config (so you don't commit your earbuds' MAC)
 config.json
 .env
+
+
+goboult-amp-tauri/node_modules/
+goboult-amp-tauri/src-tauri/target/
+goboult-amp-tauri/src-tauri/binaries/*.exe
