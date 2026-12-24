@@ -1,11 +1,12 @@
 import json
+import re
 import socket
+import subprocess
 import sys
 import threading
 import time
 
 from main import (
-    EARBUDS_MAC,
     EQ_PRESETS,
     NOISE_ANC,
     NOISE_NORMAL,
@@ -20,11 +21,14 @@ from main import (
     set_noise_mode,
 )
 
+# Case-insensitive keywords to match Goboult devices in Windows Bluetooth list
+GOBOULT_KEYWORDS = ("goboult", "boult")
+
 sock = None
 lock = threading.RLock()
 stop_event = threading.Event()
 user_disconnected = False
-current_mac = EARBUDS_MAC
+current_mac = ""
 
 
 def emit(event_type: str, **data) -> None:
@@ -45,6 +49,51 @@ def force_close() -> None:
             except OSError:
                 pass
             sock = None
+
+
+def scan_devices(only_goboult: bool = True) -> list[dict]:
+    """List paired Bluetooth Classic devices on Windows using PowerShell."""
+    ps_cmd = (
+        "Get-PnpDevice -Class Bluetooth -ErrorAction SilentlyContinue | "
+        "Where-Object { $_.InstanceId -match 'BTHENUM\\\\DEV_' } | "
+        "Select-Object FriendlyName, InstanceId | "
+        "ConvertTo-Json -Compress"
+    )
+    try:
+        out = subprocess.check_output(
+            ["powershell", "-NoProfile", "-Command", ps_cmd],
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=6,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        ).strip()
+        if not out:
+            return []
+        raw = json.loads(out)
+        if isinstance(raw, dict):
+            raw = [raw]
+        seen = set()
+        devices = []
+        for d in raw:
+            name = (d.get("FriendlyName") or "").strip()
+            if not name:
+                continue
+            if only_goboult and not any(k in name.lower() for k in GOBOULT_KEYWORDS):
+                continue
+            inst = d.get("InstanceId", "")
+            m = re.search(r"DEV_([0-9A-Fa-f]{12})", inst)
+            if not m:
+                continue
+            hex_mac = m.group(1).upper()
+            mac = ":".join(hex_mac[i : i + 2] for i in range(0, 12, 2))
+            if mac in seen:
+                continue
+            seen.add(mac)
+            devices.append({"name": name, "mac": mac})
+        return devices
+    except Exception as e:
+        emit("error", message=f"Scan failed: {e}")
+        return []
 
 
 def parse_sys_info_ff(data: bytes) -> None:
@@ -78,24 +127,36 @@ def handle_packet(s: socket.socket, flag: int, opcode: int, payload: bytes) -> N
 
 
 def bt_loop() -> None:
-    global sock
+    global sock, current_mac
     while not stop_event.is_set():
         if user_disconnected:
             time.sleep(0.3)
             continue
+
+        # Auto-discover paired Goboult earbuds if no MAC is active
+        if not current_mac:
+            emit("status", state="searching")
+            found = scan_devices(only_goboult=True)
+            emit("devices", list=found)
+            if not found:
+                time.sleep(3)
+                continue
+            current_mac = found[0]["mac"]
+
+        target_mac = current_mac
         s = None
         try:
-            emit("status", state="connecting")
+            emit("status", state="connecting", mac=target_mac)
             s = socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM)
             s.settimeout(10.0)
-            s.connect((current_mac, RFCOMM_CHANNEL))
+            s.connect((target_mac, RFCOMM_CHANNEL))
             if not run_auth_handshake(s):
-                emit("status", state="auth_failed")
+                emit("status", state="auth_failed", mac=target_mac)
                 time.sleep(4)
                 continue
             with lock:
                 sock = s
-            emit("status", state="connected", mac=current_mac)
+            emit("status", state="connected", mac=target_mac)
             with lock:
                 s.sendall(build_rcsp(0x07, bytes.fromhex("05ffffffffff"), flag=0xC0))
             buf = bytearray()
@@ -112,11 +173,13 @@ def bt_loop() -> None:
                     continue
         except OSError as e:
             emit("error", message=str(e))
+            # Clear current_mac so the next loop re-scans (handles newly paired/swapped buds)
+            current_mac = ""
         finally:
             force_close()
             if not stop_event.is_set() and not user_disconnected:
                 emit("status", state="retrying")
-                time.sleep(4)
+                time.sleep(3)
 
 
 def cmd_loop() -> None:
@@ -131,13 +194,16 @@ def cmd_loop() -> None:
         except json.JSONDecodeError:
             continue
         action = cmd.get("cmd")
-        if action == "disconnect":
+        if action == "scan":
+            emit("devices", list=scan_devices(only_goboult=True))
+        elif action == "disconnect":
             user_disconnected = True
             force_close()
             emit("status", state="phone_mode")
         elif action == "connect":
-            if "mac" in cmd:
-                current_mac = cmd["mac"]
+            new_mac = (cmd.get("mac") or "").strip()
+            if new_mac:
+                current_mac = new_mac
             user_disconnected = False
             force_close()
         elif action == "anc":

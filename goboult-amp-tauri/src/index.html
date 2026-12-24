@@ -1,39 +1,88 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="stylesheet" href="styles.css" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Tauri App</title>
-    <script type="module" src="/main.js" defer></script>
-  </head>
-
-  <body>
-    <main class="container">
-      <h1>Welcome to Tauri</h1>
-
-      <div class="row">
-        <a href="https://tauri.app" target="_blank">
-          <img src="/assets/tauri.svg" class="logo tauri" alt="Tauri logo" />
-        </a>
-        <a
-          href="https://developer.mozilla.org/en-US/docs/Web/JavaScript"
-          target="_blank"
-        >
-          <img
-            src="/assets/javascript.svg"
-            class="logo vanilla"
-            alt="JavaScript logo"
-          />
-        </a>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Goboult Amp</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="title-group">
+        <h1>Goboult Amp</h1>
+        <span id="mac-label" class="mac">—</span>
       </div>
-      <p>Click on the Tauri logo to learn more about the framework</p>
+      <div class="top-actions">
+        <div id="status-badge" class="status connecting">
+          <span class="dot"></span>
+          <span id="status-text">Connecting...</span>
+        </div>
+        <button id="conn-btn" class="btn btn-danger">Release for Phone</button>
+      </div>
+    </header>
 
-      <form class="row" id="greet-form">
-        <input id="greet-input" placeholder="Enter a name..." />
-        <button type="submit">Greet</button>
-      </form>
-      <p id="greet-msg"></p>
-    </main>
-  </body>
+    <section class="row">
+      <div class="panel">
+        <div class="label">Battery</div>
+        <div class="battery-list">
+          <div class="battery-item">
+            <div class="battery-ring" id="ring-left"><span id="batt-left-val">N/A</span></div>
+            <span class="battery-name">Left</span>
+          </div>
+          <div class="battery-item">
+            <div class="battery-ring" id="ring-right"><span id="batt-right-val">N/A</span></div>
+            <span class="battery-name">Right</span>
+          </div>
+          <div class="battery-item">
+            <div class="battery-ring case-ring" id="ring-case"><span id="batt-case-val">N/A</span></div>
+            <span class="battery-name">Case</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="label">Noise Control</div>
+        <div class="noise-options" role="group" aria-label="Noise Control">
+          <button class="noise-option active" data-mode="Normal">Normal</button>
+          <button class="noise-option" data-mode="ANC On">ANC On</button>
+          <button class="noise-option" data-mode="Transparency">Transparency</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel eq-panel">
+      <div class="eq-top">
+        <div class="label">Equalizer</div>
+        <div id="preset-row" class="preset-row"></div>
+      </div>
+
+      <div class="curve-card">
+        <div class="curve-scale">
+          <span>+12</span>
+          <span>0</span>
+          <span>−12</span>
+        </div>
+        <svg id="eq-svg" viewBox="0 0 800 160" preserveAspectRatio="none" aria-label="Equalizer curve">
+          <line x1="0" y1="10" x2="800" y2="10" class="grid-line" />
+          <line x1="0" y1="80" x2="800" y2="80" class="grid-zero" />
+          <line x1="0" y1="150" x2="800" y2="150" class="grid-line" />
+          <path id="eq-area" class="eq-area" />
+          <path id="eq-glow" class="eq-glow" />
+          <path id="eq-path" class="eq-line" />
+          <g id="eq-dots"></g>
+        </svg>
+      </div>
+
+      <div id="sliders-grid" class="sliders-grid"></div>
+
+      <div class="eq-footer">
+        <button id="reset-btn" class="btn btn-quiet">Reset</button>
+        <button id="apply-eq-btn" class="btn btn-primary">Apply Custom EQ</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="main.js"></script>
+</body>
 </html>

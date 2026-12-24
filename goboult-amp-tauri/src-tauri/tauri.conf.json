@@ -10,14 +10,13 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "goboult-amp-tauri",
-        "width": 800,
-        "height": 600
+        "title": "Goboult Amp Control",
+        "width": 880,
+        "height": 680,
+        "minWidth": 780,
+        "minHeight": 620
       }
-    ],
-    "security": {
-      "csp": null
-    }
+    ]
   },
   "bundle": {
     "active": true,
